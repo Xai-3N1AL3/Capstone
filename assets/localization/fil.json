@@ -1,0 +1,23 @@
+{
+  "app_title": "Messiah Customer",
+  "settings": "Mga Setting",
+  "language": "Wika",
+  "select_language": "Pumili ng Wika",
+  "english": "Ingles",
+  "spanish": "Espanyol",
+  "filipino": "Filipino",
+  "chinese": "Intsik",
+  "cancel": "Kanselahin",
+  "ok": "Sige",
+  "delete_account": "Burahin ang Account",
+  "delete_account_confirmation": "Sigurado ka bang gusto mong burahin ang iyong account? Ang aksyon na ito ay hindi na mababawi at ang lahat ng iyong data ay permanenteng mawawala.",
+  "contact_us": "Makipag-ugnayan sa Amin",
+  "sign_out": "Mag-sign Out",
+  "sign_out_confirmation": "Sigurado ka bang gusto mong mag-sign out?",
+  "yes": "Oo",
+  "no": "Hindi",
+  "home": "Tahanan",
+  "orders": "Mga Order",
+  "profile": "Profile",
+  "page_not_found": "Hindi mahanap ang pahina"
+}

@@ -1,0 +1,23 @@
+{
+  "app_title": "Messiah Customer",
+  "settings": "Settings",
+  "language": "Language",
+  "select_language": "Select Language",
+  "english": "English",
+  "spanish": "Spanish",
+  "filipino": "Filipino",
+  "chinese": "Chinese",
+  "cancel": "Cancel",
+  "ok": "OK",
+  "delete_account": "Delete Account",
+  "delete_account_confirmation": "Are you sure you want to delete your account? This action cannot be undone and all your data will be permanently removed.",
+  "contact_us": "Contact Us",
+  "sign_out": "Sign Out",
+  "sign_out_confirmation": "Are you sure you want to sign out?",
+  "yes": "Yes",
+  "no": "No",
+  "home": "Home",
+  "orders": "Orders",
+  "profile": "Profile",
+  "page_not_found": "Page not found"
+}
