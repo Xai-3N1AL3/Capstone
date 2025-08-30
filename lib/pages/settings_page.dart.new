@@ -1,0 +1,297 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'dart:async';
+import '../services/user_service.dart';
+import '../providers/language_provider.dart';
+import '../localization/app_localizations.dart';
+
+class CustomPadding extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+
+  const CustomPadding({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16.0),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: child,
+    );
+  }
+}
+
+class SettingsPage extends StatelessWidget {
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  const SettingsPage({
+    super.key,
+    this.trailing,
+    this.onTap,
+  });
+
+  Future<void> _showLanguageDialog(
+    BuildContext context,
+    LanguageProvider languageProvider,
+  ) async {
+    try {
+      await showDialog(
+        context: context,
+        builder: (context) {
+          String? selectedLanguageCode = languageProvider.languageCode;
+
+          return StatefulBuilder(
+            builder: (context, setState) {
+              return AlertDialog(
+                title: Text(
+                  AppLocalizations.of(context)!.translate('select_language') ?? 'Select Language',
+                ),
+                content: SizedBox(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: languageProvider.languagesList.map<Widget>((entry) {
+                        return RadioListTile<String>(
+                          title: Text(entry['name'] ?? entry['code'] ?? ''),
+                          value: entry['code'] ?? '',
+                          groupValue: selectedLanguageCode,
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() {
+                                selectedLanguageCode = value;
+                              });
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(
+                      AppLocalizations.of(context)!.translate('cancel') ?? 'CANCEL',
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      if (selectedLanguageCode != null) {
+                        await languageProvider.setLanguage(selectedLanguageCode!);
+                        if (context.mounted) {
+                          Navigator.pop(context);
+                        }
+                      }
+                    },
+                    child: Text(
+                      AppLocalizations.of(context)!.translate('ok') ?? 'OK',
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Error changing language: ${e.toString()}',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Account'),
+        content: const Text('Are you sure you want to delete your account? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        final success = await UserService.deleteAccount();
+        if (context.mounted) {
+          if (success) {
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              '/login',
+              (route) => false,
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Failed to delete account. Please try again.'),
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error: ${e.toString()}'),
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final languageProvider = Provider.of<LanguageProvider>(context);
+    
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          AppLocalizations.of(context)!.translate('settings') ?? 'Settings',
+        ),
+      ),
+      body: ListView(
+        children: [
+          CustomPadding(
+            child: Card(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.language, color: Colors.blue),
+                    title: Text(
+                      AppLocalizations.of(context)!.translate('language') ?? 'Language',
+                    ),
+                    subtitle: Text(
+                      languageProvider.currentLanguageName,
+                    ),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                    onTap: () => _showLanguageDialog(context, languageProvider),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.notifications, color: Colors.orange),
+                    title: const Text('Notifications'),
+                    trailing: Switch(
+                      value: true,
+                      onChanged: (value) {
+                        // Handle notification toggle
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.security, color: Colors.green),
+                    title: const Text('Security'),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                    onTap: () {
+                      // Navigate to security settings
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          CustomPadding(
+            child: Card(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.help_outline, color: Colors.purple),
+                    title: const Text('Help Center'),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                    onTap: () {
+                      // Handle help center
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.info_outline, color: Colors.blueGrey),
+                    title: const Text('About Us'),
+                    trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+                    onTap: () {
+                      // Handle about us
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          CustomPadding(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () => _deleteAccount(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red[50],
+                    foregroundColor: Colors.red,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                  label: const Text('Delete Account'),
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    // Handle logout
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.remove('token');
+                    if (context.mounted) {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        '/login',
+                        (route) => false,
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.grey[200],
+                    foregroundColor: Colors.black87,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  icon: const Icon(Icons.logout, size: 20),
+                  label: const Text('Logout'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Center(
+            child: Text(
+              'Version 1.0.0',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.grey,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
