@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http_parser/http_parser.dart' as http_parser;
 import 'package:capstone_proj/category_page.dart';
+import 'package:capstone_proj/localization/app_localizations.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -79,12 +80,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _pickImage() async {
     if (kIsWeb) {
-      // For web, use a default avatar
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Using default avatar for web'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)?.translate('web_image_upload') ??
+                  'Image upload is not supported on web. Please use the mobile app.',
+            ),
+            backgroundColor: Colors.orange,
           ),
         );
       }
@@ -97,17 +100,21 @@ class _ProfilePageState extends State<ProfilePage> {
         imageQuality: 85,
       );
 
-      if (pickedFile != null) {
+      if (pickedFile != null && mounted) {
         setState(() {
           _profileImage = File(pickedFile.path);
         });
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Failed to pick image')));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${AppLocalizations.of(context)?.translate('error_loading_image') ?? 'Error loading image'}: $e',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -117,36 +124,78 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() => isSaving = true);
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-
-      if (token == null) {
-        throw Exception('Not authenticated');
-      }
-
-      final uri = Uri.parse(
-        kIsWeb
-            ? 'http://localhost:3000/api/profile'
-            : 'http://10.0.2.2:3000/api/profile',
+      // Create a multipart request for the profile update
+      final request = http.MultipartRequest(
+        'PUT',
+        Uri.parse('http://10.0.2.2:3000/api/profile'),
       );
 
-      if (kIsWeb && _profileImage != null) {
-        await _uploadProfileImageWeb(uri, token);
-      } else {
-        await _updateProfileData(uri, token);
+      // Add authorization header
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token');
+      if (token == null) {
+        throw Exception(
+          AppLocalizations.of(context)?.translate('auth_error') ??
+              'Authentication error',
+        );
+      }
+      request.headers['Authorization'] = 'Bearer $token';
+
+      // Add form fields
+      request.fields['name'] = _nameController.text.trim();
+      request.fields['email'] = _emailController.text.trim();
+      request.fields['phone'] = _phoneController.text.trim();
+      request.fields['address'] = _addressController.text.trim();
+
+      // Add profile image if selected
+      if (_profileImage != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            'profileImage',
+            _profileImage!.path,
+            contentType: http_parser.MediaType('image', 'jpeg'),
+          ),
+        );
       }
 
-      await _loadUserData();
+      // Send the request
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated successfully')),
-        );
+      if (response.statusCode == 200) {
+        // Update local user data
+        final updatedUser = jsonDecode(response.body)['user'];
+        await prefs.setString('user', jsonEncode(updatedUser));
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                AppLocalizations.of(
+                      context,
+                    )?.translate('profile_update_success') ??
+                    'Profile updated successfully!',
+              ),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        final error =
+            jsonDecode(response.body)['message'] ??
+            AppLocalizations.of(context)?.translate('update_failed') ??
+            'Failed to update profile';
+        throw Exception(error);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to update profile: ${e.toString()}')),
+          SnackBar(
+            content: Text(
+              '${AppLocalizations.of(context)?.translate('error') ?? 'Error'}: $e',
+            ),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     } finally {
@@ -154,63 +203,6 @@ class _ProfilePageState extends State<ProfilePage> {
         setState(() => isSaving = false);
       }
     }
-  }
-
-  Future<void> _updateProfileData(Uri uri, String token) async {
-    final response = await http.put(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: json.encode({
-        'name': _nameController.text,
-        'email': _emailController.text,
-        'phone': _phoneController.text,
-        'address': _addressController.text,
-      }),
-    );
-
-    final responseData = json.decode(response.body);
-
-    if (response.statusCode != 200 || responseData['success'] != true) {
-      throw Exception(responseData['message'] ?? 'Failed to update profile');
-    }
-  }
-
-  Future<void> _uploadProfileImageWeb(Uri uri, String token) async {
-    final request = http.MultipartRequest('PUT', uri);
-    request.headers['Authorization'] = 'Bearer $token';
-    request.fields['name'] = _nameController.text;
-    request.fields['email'] = _emailController.text;
-    request.fields['phone'] = _phoneController.text;
-    request.fields['address'] = _addressController.text;
-
-    final bytes = await _profileImage!.readAsBytes();
-    final multipartFile = http.MultipartFile.fromBytes(
-      'profileImage',
-      bytes,
-      filename: 'profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-      contentType: http_parser.MediaType('image', 'jpeg'),
-    );
-    request.files.add(multipartFile);
-
-    final response = await http.Response.fromStream(await request.send());
-    final responseData = json.decode(response.body);
-
-    if (response.statusCode != 200 || responseData['success'] != true) {
-      throw Exception(responseData['message'] ?? 'Failed to update profile');
-    }
-  }
-
-  ImageProvider _getProfileImage() {
-    if (_profileImage != null) {
-      return FileImage(_profileImage!);
-    }
-    if (userData?['profileImage'] != null) {
-      return NetworkImage(userData!['profileImage']);
-    }
-    return const AssetImage('assets/profile.png');
   }
 
   @override
@@ -225,80 +217,98 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE9C46A), // Match login background
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: Column(
-            children: [
-              const SizedBox(height: 20),
-              Image.asset('asset/logo.jpg', height: 120),
-              const SizedBox(height: 20),
-              Form(
+      backgroundColor: const Color(0xFFE9C46A), // Yellow background
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: Text(
+          AppLocalizations.of(context)?.translate('profile_page_title') ??
+              'My Profile',
+          style: const TextStyle(color: Colors.white),
+        ),
+        centerTitle: true,
+      ),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Form(
                 key: _formKey,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const SizedBox(height: 20),
+                    Image.asset('asset/logo.jpg', height: 120),
+                    const SizedBox(height: 20),
+                    // Profile Picture
                     Stack(
                       alignment: Alignment.center,
                       children: [
-                        CircleAvatar(
-                          radius: 50,
-                          backgroundColor: Colors.grey[300],
-                          child: _profileImage != null && !kIsWeb
-                              ? ClipOval(
-                                  child: Image.file(
-                                    _profileImage!,
-                                    width: 100,
-                                    height: 100,
-                                    fit: BoxFit.cover,
+                        GestureDetector(
+                          onTap: _pickImage,
+                          child: CircleAvatar(
+                            radius: 60,
+                            backgroundColor: Colors.white,
+                            child:
+                                _profileImage != null ||
+                                    userData?['profileImage'] != null
+                                ? ClipOval(
+                                    child: _profileImage != null
+                                        ? Image.file(
+                                            _profileImage!,
+                                            width: 120,
+                                            height: 120,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Image.network(
+                                            'http://10.0.2.2:3000${userData?['profileImage']}',
+                                            width: 120,
+                                            height: 120,
+                                            fit: BoxFit.cover,
+                                            errorBuilder:
+                                                (context, error, stackTrace) =>
+                                                    const Icon(
+                                                      Icons.person,
+                                                      size: 40,
+                                                      color: Colors.black54,
+                                                    ),
+                                          ),
+                                  )
+                                : const Icon(
+                                    Icons.person,
+                                    size: 60,
+                                    color: Colors.black54,
                                   ),
-                                )
-                              : CircleAvatar(
-                                  radius: 50,
-                                  backgroundColor: Colors.blue[100],
-                                  child: Text(
-                                    _nameController.text.isNotEmpty
-                                        ? _nameController.text[0].toUpperCase()
-                                        : 'U',
-                                    style: const TextStyle(
-                                      fontSize: 40,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.blueGrey,
-                                    ),
-                                  ),
-                                ),
+                          ),
                         ),
-                        if (!kIsWeb)
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD3D3D3),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 2,
-                                ),
-                              ),
-                              child: IconButton(
-                                icon: const Icon(Icons.camera_alt, size: 20),
-                                onPressed: _pickImage,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                              ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.edit,
+                              size: 20,
+                              color: Colors.black87,
                             ),
                           ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 30),
+                    const SizedBox(height: 24),
+
                     // Name Field
-                    const Text(
-                      'Full Name',
-                      style: TextStyle(color: Colors.white),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        AppLocalizations.of(context)?.translate('full_name') ??
+                            'Full Name',
+                        style: const TextStyle(color: Colors.white),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     TextFormField(
@@ -307,10 +317,13 @@ class _ProfilePageState extends State<ProfilePage> {
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFFD3D3D3),
-                        hintText: 'Enter your full name',
-                        hintStyle: TextStyle(color: Colors.grey[600]),
+                        hintText:
+                            AppLocalizations.of(
+                              context,
+                            )?.translate('enter_full_name') ??
+                            'Enter your full name',
                         border: const OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(30)),
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
                           borderSide: BorderSide.none,
                         ),
                         prefixIcon: const Icon(
@@ -319,15 +332,27 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ),
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your name';
+                        if (value == null || value.trim().isEmpty) {
+                          return AppLocalizations.of(
+                                context,
+                              )?.translate('name_required') ??
+                              'Please enter your name';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
+
                     // Email Field
-                    const Text('Email', style: TextStyle(color: Colors.white)),
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        AppLocalizations.of(context)?.translate('email') ??
+                            'Email',
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _emailController,
@@ -335,10 +360,13 @@ class _ProfilePageState extends State<ProfilePage> {
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFFD3D3D3),
-                        hintText: 'Enter your email',
-                        hintStyle: TextStyle(color: Colors.grey[600]),
+                        hintText:
+                            AppLocalizations.of(
+                              context,
+                            )?.translate('enter_email') ??
+                            'Enter your email',
                         border: const OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(30)),
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
                           borderSide: BorderSide.none,
                         ),
                         prefixIcon: const Icon(
@@ -348,22 +376,36 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       keyboardType: TextInputType.emailAddress,
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your email';
+                        if (value == null || value.trim().isEmpty) {
+                          return AppLocalizations.of(
+                                context,
+                              )?.translate('email_required') ??
+                              'Please enter your email';
                         }
                         if (!RegExp(
-                          r'^[^@]+@[^\s]+\.[^\s]+$',
+                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
                         ).hasMatch(value)) {
-                          return 'Please enter a valid email';
+                          return AppLocalizations.of(
+                                context,
+                              )?.translate('invalid_email') ??
+                              'Please enter a valid email';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
+
                     // Phone Field
-                    const Text(
-                      'Phone Number',
-                      style: TextStyle(color: Colors.white),
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        AppLocalizations.of(
+                              context,
+                            )?.translate('phone_number') ??
+                            'Phone Number',
+                        style: const TextStyle(color: Colors.white),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     TextFormField(
@@ -372,10 +414,13 @@ class _ProfilePageState extends State<ProfilePage> {
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFFD3D3D3),
-                        hintText: 'Enter your phone number',
-                        hintStyle: TextStyle(color: Colors.grey[600]),
+                        hintText:
+                            AppLocalizations.of(
+                              context,
+                            )?.translate('enter_phone') ??
+                            'Enter your phone number',
                         border: const OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(30)),
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
                           borderSide: BorderSide.none,
                         ),
                         prefixIcon: const Icon(
@@ -385,39 +430,60 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       keyboardType: TextInputType.phone,
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your phone number';
+                        if (value == null || value.trim().isEmpty) {
+                          return AppLocalizations.of(
+                                context,
+                              )?.translate('phone_required') ??
+                              'Please enter your phone number';
                         }
                         return null;
                       },
                     ),
                     const SizedBox(height: 16),
-                    // Delivery Address Field
-                    const Text(
-                      'Delivery Address',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+
+                    // Address Field
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            AppLocalizations.of(
+                                  context,
+                                )?.translate('delivery_address') ??
+                                'Delivery Address',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            AppLocalizations.of(
+                                  context,
+                                )?.translate('delivery_address_hint') ??
+                                'This address will be used for all your deliveries',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'This address will be used for all your deliveries',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
                     ),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _addressController,
                       style: const TextStyle(color: Colors.black87),
-                      maxLines: 2,
+                      maxLines: 3,
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFFD3D3D3),
-                        hintText: 'Enter your full address',
-                        hintStyle: TextStyle(color: Colors.grey[600]),
+                        hintText:
+                            AppLocalizations.of(
+                              context,
+                            )?.translate('enter_address') ??
+                            'Enter your full address',
                         border: const OutlineInputBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(30)),
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
                           borderSide: BorderSide.none,
                         ),
                         prefixIcon: const Icon(
@@ -426,44 +492,57 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ),
                       validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Please enter your address';
+                        if (value == null || value.trim().isEmpty) {
+                          return AppLocalizations.of(
+                                context,
+                              )?.translate('address_required') ??
+                              'Please enter your address';
                         }
                         return null;
                       },
                     ),
-                    const SizedBox(height: 30),
-                    // Update Button
-                    ElevatedButton(
-                      onPressed: isSaving ? null : _updateProfile,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD3D3D3),
-                        foregroundColor: Colors.black87,
-                        elevation: 4,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                    const SizedBox(height: 32),
+
+                    // Update Profile Button
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: isSaving ? null : _updateProfile,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.black87,
+                          foregroundColor: Colors.white,
+                          elevation: 4,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
+                        child: isSaving
+                            ? const SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                AppLocalizations.of(
+                                      context,
+                                    )?.translate('update_profile') ??
+                                    'Update Profile',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
-                      child: isSaving
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.black87,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Text(
-                              'Update Profile',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
                     ),
                     const SizedBox(height: 16),
+
                     // Back to Menu Button
+                    const SizedBox(height: 16),
                     TextButton(
                       onPressed: () {
                         Navigator.pushAndRemoveUntil(
@@ -474,18 +553,22 @@ class _ProfilePageState extends State<ProfilePage> {
                           (route) => false,
                         );
                       },
-                      child: const Text(
-                        'Back to Menu',
-                        style: TextStyle(color: Colors.white, fontSize: 16),
+                      child: Text(
+                        AppLocalizations.of(
+                              context,
+                            )?.translate('back_to_menu') ??
+                            'Back to Menu',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          decoration: TextDecoration.underline,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

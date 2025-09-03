@@ -14,52 +14,6 @@ exports.createMenuItem = catchAsync(async (req, res, next) => {
     });
 });
 
-// Sample menu items data
-const sampleMenuItems = [
-  {
-    _id: '1',
-    name: 'Chao Fan Special',
-    category: 'Chaopan',
-    price: 120.00,
-    description: 'Special fried rice with mixed seafood, chicken, and vegetables',
-    image: 'chao_fan_special.jpg',
-    isAvailable: true,
-    ingredients: ['rice', 'shrimp', 'chicken', 'vegetables', 'eggs'],
-    spiceLevel: 'Medium'
-  },
-  {
-    _id: '2',
-    name: 'Yang Chow Fried Rice',
-    category: 'Chaopan',
-    price: 110.00,
-    description: 'Classic Chinese fried rice with ham, shrimp, and vegetables',
-    image: 'yang_chow.jpg',
-    isAvailable: true,
-    ingredients: ['rice', 'ham', 'shrimp', 'carrots', 'peas', 'eggs'],
-    spiceLevel: 'Mild'
-  },
-  {
-    _id: '3',
-    name: 'Bilao Special',
-    category: 'Bilao',
-    price: 800.00,
-    servingSize: 'Good for 4-5 persons',
-    description: 'Assorted fried and grilled dishes served on a bilao',
-    image: 'bilao_special.jpg',
-    isAvailable: true,
-    includes: ['grilled liempo', 'fried chicken', 'pancit', 'lumpia', 'steamed rice']
-  },
-  {
-    _id: '4',
-    name: 'Lumpiang Shanghai',
-    category: 'Snacks',
-    price: 150.00,
-    servingSize: '12 pieces',
-    description: 'Crispy pork spring rolls with sweet chili sauce',
-    image: 'lumpia.jpg',
-    isAvailable: true
-  }
-];
 
 // @desc    Get all menu items
 // @route   GET /api/menu

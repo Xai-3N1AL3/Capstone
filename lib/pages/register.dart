@@ -1,6 +1,7 @@
 import 'package:capstone_proj/pages/Login.dart';
 import 'package:capstone_proj/pages/security_questions_page.dart';
 import 'package:flutter/material.dart';
+import 'package:capstone_proj/localization/app_localizations.dart';
 
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({super.key});
@@ -15,17 +16,50 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   final TextEditingController _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  String? _suggestedEmail;
+
+  void _suggestEmail(String name) {
+    if (name.isEmpty) {
+      setState(() => _suggestedEmail = null);
+      return;
+    }
+
+    // Convert name to lowercase and replace spaces with dots
+    final cleanName = name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '.');
+    // Generate a random 2-digit number
+    final random = DateTime.now().second % 100;
+    final suggested = '$cleanName$random@gmail.com';
+
+    setState(() => _suggestedEmail = suggested);
+  }
+
+  bool _isValidEmail(String email) {
+    // Check if email starts with a letter
+    if (email.isEmpty || !RegExp(r'^[a-zA-Z]').hasMatch(email[0])) {
+      return false;
+    }
+
+    // Check full email format
+    return RegExp(
+      r'^[a-zA-Z][a-zA-Z0-9._-]*@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$',
+    ).hasMatch(email);
+  }
 
   void _navigateToSecurityQuestions() {
-    if (_nameController.text.isEmpty || 
-        _emailController.text.isEmpty || 
+    if (_nameController.text.isEmpty ||
+        _emailController.text.isEmpty ||
         _passwordController.text.isEmpty) {
-      _showErrorDialog('Please fill in all fields');
+      _showErrorDialog(AppLocalizations.of(context)!.translate('fill_all_fields') ?? 'Please fill in all fields');
+      return;
+    }
+
+    if (!_isValidEmail(_emailController.text.trim())) {
+      _showErrorDialog(AppLocalizations.of(context)!.translate('enter_valid_email') ?? 'Please enter a valid email address');
       return;
     }
 
     if (_passwordController.text.length < 6) {
-      _showErrorDialog('Password must be at least 6 characters long');
+      _showErrorDialog(AppLocalizations.of(context)!.translate('password_min_length') ?? 'Password must be at least 6 characters long');
       return;
     }
 
@@ -49,23 +83,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     super.dispose();
   }
 
-
   void _showErrorDialog(String message) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Error'),
+        title: Text(AppLocalizations.of(context)!.translate('error') ?? 'Error'),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('OK'),
+            child: Text(AppLocalizations.of(context)!.translate('ok') ?? 'OK'),
           ),
         ],
       ),
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -84,21 +116,21 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             children: [
               Image.asset('asset/logo.jpg', height: 100),
               const SizedBox(height: 20),
-              const Text(
-                'Create Account',
-                style: TextStyle(
+              Text(
+                AppLocalizations.of(context)!.translate('create_account') ?? 'Create Account',
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 30),
-              
+
               // Name Field
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Full Name',
+                  AppLocalizations.of(context)!.translate('full_name') ?? 'Full Name',
                   style: TextStyle(color: Colors.white, fontSize: 16),
                 ),
               ),
@@ -106,27 +138,61 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               TextFormField(
                 controller: _nameController,
                 style: const TextStyle(color: Colors.black87),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   filled: true,
-                  fillColor: Color(0xFFD3D3D3),
-                  hintText: 'Enter your full name',
-                  hintStyle: TextStyle(color: Colors.black54),
+                  fillColor: const Color(0xFFD3D3D3),
+                  hintText: AppLocalizations.of(context)!.translate('enter_full_name') ?? 'Enter your full name',
+                  hintStyle: const TextStyle(color: Colors.black54),
                   prefixIcon: Icon(Icons.person, color: Colors.black54),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(30)),
                     borderSide: BorderSide.none,
                   ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
                 ),
                 textCapitalization: TextCapitalization.words,
+                onChanged: _suggestEmail,
               ),
-              const SizedBox(height: 20),
-              
+              const SizedBox(height: 16),
+
+              // Email Suggestion
+              if (_suggestedEmail != null) ...[
+                GestureDetector(
+                  onTap: () {
+                    _emailController.text = _suggestedEmail!;
+                    setState(() => _suggestedEmail = null);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.amber[100],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('${AppLocalizations.of(context)!.translate('suggested') ?? 'Suggested'}: $_suggestedEmail'),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_drop_up, color: Colors.blue),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+
               // Email Field
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Email',
+                  AppLocalizations.of(context)!.translate('email') ?? 'Email',
                   style: TextStyle(color: Colors.white, fontSize: 16),
                 ),
               ),
@@ -134,28 +200,31 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               TextFormField(
                 controller: _emailController,
                 style: const TextStyle(color: Colors.black87),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   filled: true,
-                  fillColor: Color(0xFFD3D3D3),
-                  hintText: 'Enter your email',
-                  hintStyle: TextStyle(color: Colors.black54),
+                  fillColor: const Color(0xFFD3D3D3),
+                  hintText: AppLocalizations.of(context)!.translate('enter_email') ?? 'Enter your email',
+                  hintStyle: const TextStyle(color: Colors.black54),
                   prefixIcon: Icon(Icons.email, color: Colors.black54),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(30)),
                     borderSide: BorderSide.none,
                   ),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
                 ),
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
               ),
               const SizedBox(height: 20),
               // Password Field
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Password',
-                  style: TextStyle(color: Colors.white, fontSize: 16),
+                  AppLocalizations.of(context)!.translate('password') ?? 'Password',
+                  style: const TextStyle(color: Colors.white, fontSize: 16),
                 ),
               ),
               const SizedBox(height: 8),
@@ -166,17 +235,22 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: const Color(0xFFD3D3D3),
-                  hintText: 'Enter your password',
+                  hintText: AppLocalizations.of(context)!.translate('enter_password') ?? 'Enter your password',
                   hintStyle: const TextStyle(color: Colors.black54),
                   prefixIcon: const Icon(Icons.lock, color: Colors.black54),
                   border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(30)),
                     borderSide: BorderSide.none,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 16,
+                  ),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                       color: Colors.black54,
                     ),
                     onPressed: () {
@@ -187,7 +261,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   ),
                 ),
               ),
-              
+
               // Next Button
               const SizedBox(height: 30),
               const SizedBox(height: 30),
@@ -214,46 +288,50 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             color: Colors.black87,
                           ),
                         )
-                      : const Text(
-                          'Continue to Security Questions',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      : Text(
+                          AppLocalizations.of(context)!.translate('continue_to_security_questions') ?? 'Continue to Security Questions',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                 ),
               ),
               const SizedBox(height: 20),
-              
+
               // Already have an account? Login
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    'Already have an account?',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                  TextButton(
-                    onPressed: _isLoading
-                        ? null
-                        : () {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const LoginScreen(),
-                              ),
-                            );
-                          },
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: const Text(
-                      'Sign In',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        decoration: TextDecoration.underline,
-                      ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: _isLoading
+                      ? null
+                      : () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const LoginScreen(),
+                            ),
+                          );
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD3D3D3), // Light gray
+                    foregroundColor: Colors.black87,
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                ],
+                  child: Text(
+                    AppLocalizations.of(context)!.translate('sign_in')?.toUpperCase() ?? 'SIGN IN',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

@@ -6,6 +6,9 @@ import 'package:capstone_proj/pages/order_tracking_page.dart';
 import 'package:capstone_proj/pages/product_details_page.dart';
 import 'package:capstone_proj/services/menu_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:capstone_proj/localization/app_localizations.dart';
+import 'package:provider/provider.dart';
+import 'package:capstone_proj/providers/language_provider.dart';
 
 class CategoryPage extends StatefulWidget {
   const CategoryPage({super.key});
@@ -18,27 +21,54 @@ class _CategoryPageState extends State<CategoryPage> {
   bool _isLoading = true;
   List<MenuItem> _menuItems = [];
   List<MenuItem> _filteredItems = [];
-  
+
   @override
   void initState() {
     super.initState();
     _loadMenuItems();
+    // Add listener for language changes
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final languageProvider = Provider.of<LanguageProvider>(
+        context,
+        listen: false,
+      );
+      languageProvider.addListener(_onLanguageChanged);
+    });
   }
-  
+
+  @override
+  void dispose() {
+    // Remove listener when the widget is disposed
+    final languageProvider = Provider.of<LanguageProvider>(
+      context,
+      listen: false,
+    );
+    languageProvider.removeListener(_onLanguageChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onLanguageChanged() {
+    // Reload menu items when language changes
+    if (mounted) {
+      _loadMenuItems();
+    }
+  }
+
   Future<void> _loadMenuItems() async {
     if (!mounted) return;
-    
+
     setState(() {
       _isLoading = true;
     });
-    
+
     try {
       print('Loading items for category: $selectedCategory');
       final items = await MenuService.getMenuItemsByCategory(selectedCategory);
       print('Items loaded: ${items.length}');
-      
+
       if (!mounted) return;
-      
+
       print('Successfully loaded ${items.length} items');
       setState(() {
         _menuItems = items;
@@ -48,23 +78,28 @@ class _CategoryPageState extends State<CategoryPage> {
     } catch (e, stackTrace) {
       print('Error loading menu items: $e');
       print('Stack trace: $stackTrace');
-      
+
       if (!mounted) return;
-      
+
       // Show error message to user
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Failed to load menu items. Please try again.'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.translate('failed_to_load_menu') ??
+                  'Failed to load menu items. Please try again.',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+
       setState(() {
         _isLoading = false;
       });
     }
   }
-  
+
   void _filterItems(String query) {
     setState(() {
       _filteredItems = _menuItems.where((item) {
@@ -72,8 +107,17 @@ class _CategoryPageState extends State<CategoryPage> {
       }).toList();
     });
   }
+
   // Helper method to build tab buttons
-  Widget _buildTabButton(String text, bool isActive, VoidCallback onTap) {
+  Widget _buildTabButton(String category, bool isActive, VoidCallback onTap) {
+    // Map category to localization key
+    final Map<String, String> categoryToKey = {
+      'Chaopan': 'category_chaopan',
+      'Bilao': 'category_bilao',
+      'Snacks': 'category_snacks',
+      'Platter': 'category_platter',
+    };
+
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
@@ -84,7 +128,10 @@ class _CategoryPageState extends State<CategoryPage> {
             borderRadius: BorderRadius.circular(15),
           ),
           child: Text(
-            text,
+            AppLocalizations.of(
+                  context,
+                )!.translate(categoryToKey[category] ?? category) ??
+                category,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: isActive ? Colors.white : Colors.grey[600],
@@ -98,26 +145,17 @@ class _CategoryPageState extends State<CategoryPage> {
   }
 
   String selectedCategory = 'Chaopan';
-  final List<String> categories = ['Chaopan', 'Bilao', 'Snacks', 'Platter'];
   final TextEditingController _searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
 
   Widget _buildMenuItemCard(MenuItem item) {
     final heroTag = 'item_${item.id}';
-    final imageUrl = item.image.isNotEmpty 
+    final imageUrl = item.image.isNotEmpty
         ? '${MenuService.baseUrl.replaceAll('/api', '')}/uploads/${item.image}'
         : 'https://via.placeholder.com/150';
-    
+
     return Card(
       elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -127,7 +165,9 @@ class _CategoryPageState extends State<CategoryPage> {
             child: Hero(
               tag: heroTag,
               child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(12),
+                ),
                 child: CachedNetworkImage(
                   imageUrl: imageUrl,
                   fit: BoxFit.cover,
@@ -190,7 +230,10 @@ class _CategoryPageState extends State<CategoryPage> {
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                     ),
-                    child: const Text('Add to Cart'),
+                    child: Text(
+                      AppLocalizations.of(context)!.translate('add_to_cart') ??
+                          'Add to Cart',
+                    ),
                   ),
                 ),
               ],
@@ -201,8 +244,43 @@ class _CategoryPageState extends State<CategoryPage> {
     );
   }
 
+  Locale? _currentLocale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final newLocale = Localizations.localeOf(context);
+    if (_currentLocale != newLocale) {
+      _currentLocale = newLocale;
+      _loadMenuItems();
+      if (mounted) setState(() {});
+    }
+  }
+
+  // Get localized category name
+  String getLocalizedCategory(String category) {
+    // This will force the widget to rebuild when locale changes
+    final _ = Localizations.localeOf(context);
+    // Get translation directly
+    final translation = AppLocalizations.of(context)!.translate('category_${category.toLowerCase()}');
+    return translation ?? category;
+  }
+
+  // Category keys (these should match your translation keys)
+  static const List<String> _categoryKeys = [
+    'Chaopan',
+    'Bilao',
+    'Platter',
+    'Snacks',
+  ];
+
+  // Get the list of categories with current locale
+  List<String> get categories => _categoryKeys;
+
   @override
   Widget build(BuildContext context) {
+    // The widget will automatically rebuild when the locale changes
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: PreferredSize(
@@ -211,10 +289,7 @@ class _CategoryPageState extends State<CategoryPage> {
           backgroundColor: const Color(0xFFD9B56B),
           title: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10.0),
-            child: Image.asset(
-              'asset/logo.png',
-              height: 45,
-            ),
+            child: Image.asset('asset/logo.png', height: 45),
           ),
           centerTitle: true,
           actions: [
@@ -234,7 +309,9 @@ class _CategoryPageState extends State<CategoryPage> {
             children: [
               ListTile(
                 leading: const Icon(Icons.restaurant_menu),
-                title: const Text("Menu"),
+                title: Text(
+                  AppLocalizations.of(context)!.translate('menu') ?? 'Menu',
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.pushAndRemoveUntil(
@@ -246,7 +323,10 @@ class _CategoryPageState extends State<CategoryPage> {
               ),
               ListTile(
                 leading: const Icon(Icons.person),
-                title: const Text("Profile"),
+                title: Text(
+                  AppLocalizations.of(context)!.translate('profile') ??
+                      'Profile',
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.pushReplacement(
@@ -257,7 +337,10 @@ class _CategoryPageState extends State<CategoryPage> {
               ),
               ListTile(
                 leading: const Icon(Icons.settings),
-                title: const Text("Settings"),
+                title: Text(
+                  AppLocalizations.of(context)!.translate('settings') ??
+                      'Settings',
+                ),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.push(
@@ -270,17 +353,28 @@ class _CategoryPageState extends State<CategoryPage> {
               const Divider(thickness: 1),
               ListTile(
                 leading: const Icon(Icons.logout, color: Colors.red),
-                title: const Text("Logout", style: TextStyle(color: Colors.red)),
+                title: Text(
+                  AppLocalizations.of(context)!.translate('sign_out') ?? 'Sign Out',
+                  style: const TextStyle(color: Colors.red),
+                ),
                 onTap: () {
                   showDialog(
                     context: context,
                     builder: (context) => AlertDialog(
-                      title: const Text('Confirm Logout'),
-                      content: const Text('Are you sure you want to logout?'),
+                      title: Text(
+                        AppLocalizations.of(context)!.translate('sign_out') ?? 'Sign Out',
+                      ),
+                      content: Text(
+                        AppLocalizations.of(context)!.translate('sign_out_confirmation') ?? 
+                            'Are you sure you want to sign out?',
+                      ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(context),
-                          child: const Text('Cancel'),
+                          child: Text(
+                            AppLocalizations.of(context)!.translate('cancel') ??
+                                'Cancel',
+                          ),
                         ),
                         TextButton(
                           onPressed: () {
@@ -288,10 +382,14 @@ class _CategoryPageState extends State<CategoryPage> {
                             Navigator.pop(context);
                             Navigator.pushReplacement(
                               context,
-                              MaterialPageRoute(builder: (_) => const LogoutPage()),
+                              MaterialPageRoute(
+                                builder: (_) => const LogoutPage(),
+                              ),
                             );
                           },
-                          child: const Text('Logout'),
+                          child: Text(
+                            AppLocalizations.of(context)!.translate('sign_out') ?? 'Sign Out',
+                          ),
                         ),
                       ],
                     ),
@@ -311,11 +409,18 @@ class _CategoryPageState extends State<CategoryPage> {
               controller: _searchController,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                hintText: 'Search menu items...',
+                hintText:
+                    AppLocalizations.of(
+                      context,
+                    )!.translate('search_menu_items') ??
+                    'Search menu items...',
                 hintStyle: const TextStyle(color: Colors.grey),
                 fillColor: Colors.grey[100],
                 filled: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 0,
+                  horizontal: 20,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
                   borderSide: BorderSide.none,
@@ -326,7 +431,10 @@ class _CategoryPageState extends State<CategoryPage> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(30),
-                  borderSide: const BorderSide(color: Color(0xFFD9B56B), width: 2),
+                  borderSide: const BorderSide(
+                    color: Color(0xFFD9B56B),
+                    width: 2,
+                  ),
                 ),
               ),
               onChanged: (value) {
@@ -334,7 +442,7 @@ class _CategoryPageState extends State<CategoryPage> {
               },
             ),
           ),
-          
+
           // Categories and Track Order Tabs
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -353,19 +461,32 @@ class _CategoryPageState extends State<CategoryPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _buildTabButton('Categories', true, () {
-                  // Refresh the current category
-                  _loadMenuItems();
-                }),
-                _buildTabButton('Track Order', false, () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const OrderTrackingPage()),
-                  );
-                }),
+                _buildTabButton(
+                  AppLocalizations.of(context)!.translate('categories') ??
+                      'Categories',
+                  true,
+                  () {
+                    // Refresh the current category
+                    _loadMenuItems();
+                  },
+                ),
+                _buildTabButton(
+                  AppLocalizations.of(context)!.translate('track_order') ??
+                      'Track Order',
+                  false,
+                  () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const OrderTrackingPage(),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
+          // Category tabs with automatic language update
           Container(
             color: const Color(0xFFD9B56B),
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -385,9 +506,15 @@ class _CategoryPageState extends State<CategoryPage> {
                         ? const Color(0xFFF8E3AD)
                         : Colors.transparent,
                     foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                   ),
-                  child: Text(category),
+                  child: Text(
+                    getLocalizedCategory(category),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 );
               }).toList(),
             ),
@@ -396,7 +523,8 @@ class _CategoryPageState extends State<CategoryPage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              selectedCategory,
+              AppLocalizations.of(context)!.translate(selectedCategory) ??
+                  selectedCategory,
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w600,
@@ -411,62 +539,68 @@ class _CategoryPageState extends State<CategoryPage> {
               ? const Expanded(
                   child: Center(
                     child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFD9B56B)),
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Color(0xFFD9B56B),
+                      ),
                     ),
                   ),
                 )
               : _filteredItems.isEmpty
-                  ? Expanded(
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.fastfood_outlined,
-                              size: 80,
-                              color: Colors.grey[300],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No items found',
-                              style: TextStyle(
-                                fontSize: 18,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                          ],
+              ? Expanded(
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.fastfood_outlined,
+                          size: 80,
+                          color: Colors.grey[300],
                         ),
-                      ),
-                    )
-                  : Expanded(
-                      child: GridView.builder(
-                        padding: const EdgeInsets.all(16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        const SizedBox(height: 16),
+                        Text(
+                          AppLocalizations.of(
+                                context,
+                              )!.translate('no_items_found') ??
+                              'No items found',
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
                           childAspectRatio: 0.7,
                           crossAxisSpacing: 16,
                           mainAxisSpacing: 16,
                         ),
-                        itemCount: _filteredItems.length,
-                        itemBuilder: (context, index) {
-                          final item = _filteredItems[index];
-                          return GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ProductDetailsPage(
-                                    menuItem: item,
-                                    heroTag: 'item_${item.id}',
-                                  ),
-                                ),
-                              );
-                            },
-                            child: _buildMenuItemCard(item),
+                    itemCount: _filteredItems.length,
+                    itemBuilder: (context, index) {
+                      final item = _filteredItems[index];
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ProductDetailsPage(
+                                menuItem: item,
+                                heroTag: 'item_${item.id}',
+                              ),
+                            ),
                           );
                         },
-                      ),
-                    ),
+                        child: _buildMenuItemCard(item),
+                      );
+                    },
+                  ),
+                ),
         ],
       ),
     );

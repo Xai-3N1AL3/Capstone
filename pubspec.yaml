@@ -68,11 +68,8 @@ flutter:
   
   # Assets for the application
   assets:
-    # Asset directories
     - asset/chaopnapics/
     - assets/localization/
-    
-    # Individual files
     - asset/logo.jpg
     - asset/logo.png
     - asset/qr_code.png
@@ -80,12 +77,6 @@ flutter:
   # Internationalization support
   generate: true
 
-
-
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
