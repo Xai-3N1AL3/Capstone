@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
+import 'package:capstone_proj/localization/app_localizations.dart';
 import 'questions_page.dart' show QuestionPage;
 
 class SecurityQuestionsPage extends StatefulWidget {
@@ -32,44 +33,69 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
   @override
   void initState() {
     super.initState();
-    // Load default questions immediately
+    // Only start with an empty list, we'll load questions in didChangeDependencies
+    _securityQuestions = [];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Load default questions when dependencies change
     _loadDefaultQuestions();
     // Then try to load from server in background
     _loadSecurityQuestionsFromServer();
   }
 
   void _loadDefaultQuestions() {
+    // Only proceed if we haven't loaded questions yet
+    if (_securityQuestions.isNotEmpty) return;
+
     final defaultQuestions = [
-      'What was the name of your first pet?',
-      'What city were you born in?',
-      'What is your mother\'s maiden name?',
-      'What was the make of your first car?',
-      'What is the name of your favorite teacher?'
+      AppLocalizations.of(context)?.translate('security_question_1') ??
+          'What was the name of your first pet?',
+      AppLocalizations.of(context)?.translate('security_question_2') ??
+          'What city were you born in?',
+      AppLocalizations.of(context)?.translate('security_question_3') ??
+          'What is your mother\'s maiden name?',
+      AppLocalizations.of(context)?.translate('security_question_4') ??
+          'What was the make of your first car?',
+      AppLocalizations.of(context)?.translate('security_question_5') ??
+          'What is the name of your favorite teacher?',
     ];
-    
-    setState(() {
-      _securityQuestions = defaultQuestions;
-      _selectedQuestions[0] = defaultQuestions[0];
-      _selectedQuestions[1] = defaultQuestions.length > 1 ? defaultQuestions[1] : defaultQuestions[0];
-      _isLoading = false;
-    });
+
+    if (mounted) {
+      setState(() {
+        _securityQuestions = defaultQuestions;
+        _selectedQuestions[0] = defaultQuestions[0];
+        _selectedQuestions[1] = defaultQuestions.length > 1
+            ? defaultQuestions[1]
+            : defaultQuestions[0];
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _loadSecurityQuestionsFromServer() async {
     try {
-      final response = await http.get(
-        Uri.parse('http://localhost:3000/api/security-questions'),
-      ).timeout(const Duration(seconds: 3));
+      final response = await http
+          .get(Uri.parse('http://localhost:3000/api/security-questions'))
+          .timeout(const Duration(seconds: 3));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        if (data is Map && data['success'] == true && data['questions'] is List) {
-          final questions = List<String>.from(data['questions'].whereType<String>());
+        if (data is Map &&
+            data['success'] == true &&
+            data['questions'] is List) {
+          final questions = List<String>.from(
+            data['questions'].whereType<String>(),
+          );
           if (questions.length >= 2 && mounted) {
             setState(() {
               _securityQuestions = questions;
               _selectedQuestions[0] = questions[0];
-              _selectedQuestions[1] = questions.length > 1 ? questions[1] : questions[0];
+              _selectedQuestions[1] = questions.length > 1
+                  ? questions[1]
+                  : questions[0];
             });
           }
         }
@@ -82,13 +108,18 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
 
   bool get _areQuestionsComplete {
     return _selectedQuestions.every((q) => q.isNotEmpty) &&
-           _answerControllers.every((c) => c.text.trim().isNotEmpty);
+        _answerControllers.every((c) => c.text.trim().isNotEmpty);
   }
 
   Future<void> _registerUser() async {
     if (!_areQuestionsComplete) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please answer all security questions')),
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)?.translate('answer_required') ??
+                'Please answer all security questions',
+          ),
+        ),
       );
       return;
     }
@@ -104,7 +135,7 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
           'answer': _answerControllers[i].text.trim(),
         });
       }
-      
+
       // Make API call to register user
       final response = await http.post(
         Uri.parse('http://localhost:3000/api/register'),
@@ -116,9 +147,9 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
           'securityQuestions': securityQuestions,
         }),
       );
-      
+
       final responseData = json.decode(response.body);
-      
+
       if (response.statusCode == 201 && responseData['success'] == true) {
         if (mounted) {
           Navigator.pushReplacement(
@@ -137,9 +168,9 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
       }
     } finally {
       if (mounted) {
@@ -164,9 +195,10 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: const Text(
-          'Security Questions',
-          style: TextStyle(color: Colors.white),
+        title: Text(
+          AppLocalizations.of(context)?.translate('security_questions') ??
+              'Security Questions',
+          style: const TextStyle(color: Colors.white),
         ),
       ),
       body: _isLoading
@@ -177,25 +209,31 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  const Text(
-                    'Security Questions',
-                    style: TextStyle(
+                  Text(
+                    AppLocalizations.of(
+                          context,
+                        )?.translate('security_questions') ??
+                        'Security Questions',
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Please answer these security questions. They will be used to verify your identity if you forget your password.',
-                    style: TextStyle(color: Colors.white70, fontSize: 14),
+                  Text(
+                    AppLocalizations.of(
+                          context,
+                        )?.translate('security_questions_subtitle') ??
+                        'Please answer these security questions. They will be used to verify your identity if you forget your password.',
+                    style: const TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                   const SizedBox(height: 30),
-                  
+
                   // First Security Question
-                  const Text(
-                    'Question 1',
-                    style: TextStyle(color: Colors.white, fontSize: 16),
+                  Text(
+                    '${AppLocalizations.of(context)?.translate('question_number')?.replaceAll('{{number}}', '1') ?? 'Question 1'}',
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                   const SizedBox(height: 8),
                   Container(
@@ -206,24 +244,36 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
                     child: DropdownButtonFormField<String>(
                       value: _selectedQuestions[0],
                       dropdownColor: const Color(0xFFD3D3D3),
-                      style: const TextStyle(color: Colors.black87, fontSize: 16),
-                      decoration: const InputDecoration(
+                      style: const TextStyle(
+                        color: Colors.black87,
+                        fontSize: 16,
+                      ),
+                      decoration: InputDecoration(
                         filled: true,
                         fillColor: Colors.transparent,
-                        hintText: 'Select a question',
-                        hintStyle: TextStyle(color: Colors.black54),
+                        hintText:
+                            AppLocalizations.of(
+                              context,
+                            )?.translate('select_question') ??
+                            'Select a question',
+                        hintStyle: const TextStyle(color: Colors.black54),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.all(Radius.circular(30)),
                           borderSide: BorderSide.none,
                         ),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 0,
+                        ),
                       ),
                       items: _securityQuestions
                           .where((q) => q != _selectedQuestions[1])
-                          .map((question) => DropdownMenuItem(
-                                value: question,
-                                child: Text(question),
-                              ))
+                          .map(
+                            (question) => DropdownMenuItem(
+                              value: question,
+                              child: Text(question),
+                            ),
+                          )
                           .toList(),
                       onChanged: (String? value) {
                         if (value != null) {
@@ -238,24 +288,31 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
                   TextFormField(
                     controller: _answerControllers[0],
                     style: const TextStyle(color: Colors.black87),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       filled: true,
-                      fillColor: Color(0xFFD3D3D3),
-                      hintText: 'Your answer',
-                      hintStyle: TextStyle(color: Colors.black54),
+                      fillColor: const Color(0xFFD3D3D3),
+                      hintText:
+                          AppLocalizations.of(
+                            context,
+                          )?.translate('your_answer') ??
+                          'Your answer',
+                      hintStyle: const TextStyle(color: Colors.black54),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.all(Radius.circular(30)),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                     ),
                   ),
-                  
+
                   // Second Security Question
                   const SizedBox(height: 20),
-                  const Text(
-                    'Question 2',
-                    style: TextStyle(color: Colors.white, fontSize: 16),
+                  Text(
+                    '${AppLocalizations.of(context)?.translate('question_number')?.replaceAll('{{number}}', '2') ?? 'Question 2'}',
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                   const SizedBox(height: 8),
                   Container(
@@ -266,24 +323,36 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
                     child: DropdownButtonFormField<String>(
                       value: _selectedQuestions[1],
                       dropdownColor: const Color(0xFFD3D3D3),
-                      style: const TextStyle(color: Colors.black87, fontSize: 16),
-                      decoration: const InputDecoration(
+                      style: const TextStyle(
+                        color: Colors.black87,
+                        fontSize: 16,
+                      ),
+                      decoration: InputDecoration(
                         filled: true,
                         fillColor: Colors.transparent,
-                        hintText: 'Select a different question',
-                        hintStyle: TextStyle(color: Colors.black54),
+                        hintText:
+                            AppLocalizations.of(
+                              context,
+                            )?.translate('select_different_question') ??
+                            'Select a different question',
+                        hintStyle: const TextStyle(color: Colors.black54),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.all(Radius.circular(30)),
                           borderSide: BorderSide.none,
                         ),
-                        contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 0,
+                        ),
                       ),
                       items: _securityQuestions
                           .where((q) => q != _selectedQuestions[0])
-                          .map((question) => DropdownMenuItem(
-                                value: question,
-                                child: Text(question),
-                              ))
+                          .map(
+                            (question) => DropdownMenuItem(
+                              value: question,
+                              child: Text(question),
+                            ),
+                          )
                           .toList(),
                       onChanged: (String? value) {
                         if (value != null) {
@@ -298,19 +367,26 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
                   TextFormField(
                     controller: _answerControllers[1],
                     style: const TextStyle(color: Colors.black87),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       filled: true,
-                      fillColor: Color(0xFFD3D3D3),
-                      hintText: 'Your answer',
-                      hintStyle: TextStyle(color: Colors.black54),
+                      fillColor: const Color(0xFFD3D3D3),
+                      hintText:
+                          AppLocalizations.of(
+                            context,
+                          )?.translate('your_answer') ??
+                          'Your answer',
+                      hintStyle: const TextStyle(color: Colors.black54),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.all(Radius.circular(30)),
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
                     ),
                   ),
-                  
+
                   // Register Button
                   const SizedBox(height: 40),
                   SizedBox(
@@ -335,9 +411,15 @@ class _SecurityQuestionsPageState extends State<SecurityQuestionsPage> {
                                 color: Colors.black87,
                               ),
                             )
-                          : const Text(
-                              'Complete Registration',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          : Text(
+                              AppLocalizations.of(
+                                    context,
+                                  )?.translate('complete_registration') ??
+                                  'Complete Registration',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                     ),
                   ),

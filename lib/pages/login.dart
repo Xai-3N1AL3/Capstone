@@ -27,7 +27,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _login() async {
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      _showErrorDialog('Please fill in all fields');
+      _showErrorDialog(AppLocalizations.of(context)!.translate('fill_all_fields') ?? 'Please fill in all fields');
       return;
     }
 
@@ -68,17 +68,15 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showErrorDialog(String message) {
-    final appLocalizations = AppLocalizations.of(context);
-    
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(appLocalizations?.translate('error') ?? 'Error'),
+        title: Text(AppLocalizations.of(context)!.translate('error') ?? 'Error'),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(appLocalizations?.translate('ok') ?? 'OK'),
+            child: Text(AppLocalizations.of(context)!.translate('ok') ?? 'OK'),
           ),
         ],
       ),
@@ -88,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = AppLocalizations.of(context);
-    
+
     return Scaffold(
       backgroundColor: const Color(0xFFE9C46A), // Yellow background
       appBar: AppBar(
@@ -110,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Image.asset('asset/logo.jpg', height: 120),
               const SizedBox(height: 20),
               Text(
-                appLocalizations?.translate('welcome_back') ?? 'Welcome Back!',
+                AppLocalizations.of(context)!.translate('welcome_back') ?? 'Welcome Back!',
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -121,7 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  appLocalizations?.translate('email') ?? 'Email',
+                  AppLocalizations.of(context)!.translate('email') ?? 'Email',
                   style: const TextStyle(color: Colors.white),
                 ),
               ),
@@ -131,7 +129,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: const Color(0xFFD3D3D3), // Light gray
-                  hintText: appLocalizations?.translate('enter_email') ?? 'Enter your email',
+                  hintText:
+                      AppLocalizations.of(context)!.translate('enter_email') ??
+                      'Enter your email',
                   border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(10)),
                     borderSide: BorderSide.none,
@@ -143,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  appLocalizations?.translate('password') ?? 'Password',
+                  AppLocalizations.of(context)!.translate('password') ?? 'Password',
                   style: const TextStyle(color: Colors.white),
                 ),
               ),
@@ -153,7 +153,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: const Color(0xFFD3D3D3), // Light gray
-                  hintText: appLocalizations?.translate('enter_password') ?? 'Enter your password',
+                  hintText:
+                      AppLocalizations.of(context)!.translate('enter_password') ??
+                      'Enter your password',
                   border: const OutlineInputBorder(
                     borderRadius: BorderRadius.all(Radius.circular(10)),
                     borderSide: BorderSide.none,
@@ -171,36 +173,41 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   );
                 },
-                child: const Text(
-                  'Forgot Password?',
-                  style: TextStyle(color: Colors.white),
+                child: Text(
+                  AppLocalizations.of(context)!.translate('forgot_password') ?? 'Forgot Password?',
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
               const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    '${appLocalizations?.translate('no_account') ?? "Don't have an account?"} ',
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const RegistrationScreen()),
-                      );
-                    },
-                    child: Text(
-                      appLocalizations?.translate('sign_up') ?? 'Sign Up',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        decoration: TextDecoration.underline,
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const RegistrationScreen(),
                       ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD3D3D3), // Light gray
+                    foregroundColor: Colors.black87,
+                    elevation: 4,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                ],
+                  child: Text(
+                    appLocalizations?.translate('sign_up')?.toUpperCase() ?? 'SIGN UP',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 24),
               SizedBox(

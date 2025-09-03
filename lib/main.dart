@@ -4,14 +4,15 @@ import 'package:provider/provider.dart';
 import 'package:capstone_proj/services/user_service.dart';
 import 'package:capstone_proj/providers/language_provider.dart';
 import 'package:capstone_proj/localization/app_localizations.dart';
-import 'pages/Login.dart';
-import 'pages/home_page.dart';
+import 'package:capstone_proj/pages/Login.dart';
+import 'package:capstone_proj/category_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   // Create and initialize the language provider
   final languageProvider = LanguageProvider();
+  await languageProvider.loadSavedLanguage();
   
   runApp(MyApp(languageProvider: languageProvider));
 }
@@ -27,9 +28,12 @@ class MyApp extends StatelessWidget {
       value: languageProvider,
       child: Consumer<LanguageProvider>(
         builder: (context, languageProvider, _) {
+          // Force rebuild when locale changes
+          final locale = languageProvider.locale;
+          
           return MaterialApp(
             debugShowCheckedModeBanner: false,
-            locale: languageProvider.locale,
+            locale: locale,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -44,16 +48,17 @@ class MyApp extends StatelessWidget {
               Locale('ja', 'JP'),
             ],
             localeResolutionCallback: (deviceLocale, supportedLocales) {
+              // If device locale is not set, use the app's current locale
               if (deviceLocale == null) return languageProvider.locale;
               
-              // Check if the current device locale is supported
-              for (var supportedLocale in supportedLocales) {
+              // Check if the device locale is supported
+              for (final supportedLocale in supportedLocales) {
                 if (supportedLocale.languageCode == deviceLocale.languageCode) {
                   return deviceLocale;
                 }
               }
               
-              // If not supported, use the app's current locale
+              // If device locale is not supported, use the app's current locale
               return languageProvider.locale;
             },
             onUnknownRoute: (settings) => MaterialPageRoute(
@@ -68,6 +73,7 @@ class MyApp extends StatelessWidget {
               primarySwatch: Colors.amber,
               visualDensity: VisualDensity.adaptivePlatformDensity,
             ),
+            // Use AuthWrapper to handle authentication flow
             home: const AuthWrapper(),
           );
         },
@@ -103,15 +109,19 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   @override
   Widget build(BuildContext context) {
+    // Return an empty container while checking auth status
     if (_isLoading) {
       return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(),
-        ),
+        body: SizedBox.shrink(),
       );
     }
 
-    return _isLoggedIn ? const HomePage() : const LoginScreen();
+    // Once auth check is complete, show the appropriate screen
+    if (_isLoggedIn) {
+      return const CategoryPage();
+    } else {
+      return const LoginScreen();
+    }
   }
 }
 
